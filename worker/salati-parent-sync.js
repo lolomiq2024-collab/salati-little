@@ -1,32 +1,4 @@
-const UPSTREAM = 'https://script.google.com/macros/s/AKfycbzChH6sHvZNK1-ymmlekHlRHQVJkM4VOjF-wH8tK-3-TI3Y1vliKPwkpxjrQX_5YafK/exec';
-
-export default {
-  async fetch(request) {
-    const method = request.method.toUpperCase();
-    if (method !== 'GET' && method !== 'POST') {
-      return new Response('Method Not Allowed', {
-        status: 405,
-        headers: { Allow: 'GET, POST' }
-      });
-    }
-
-    const incoming = new URL(request.url);
-    const upstream = new URL(UPSTREAM);
-    incoming.searchParams.forEach((value, key) => upstream.searchParams.append(key, value));
-
-    const headers = new Headers(request.headers);
-    headers.delete('host');
-    headers.delete('content-length');
-    const init = { method, headers, redirect: 'follow' };
-    if (method === 'POST') init.body = request.body;
-
-    const response = await fetch(upstream, init);
-    const responseHeaders = new Headers(response.headers);
-    responseHeaders.set('cache-control', 'no-store');
-    responseHeaders.set('access-control-allow-origin', '*');
-    return new Response(response.body, {
-      status: response.status,
-      headers: responseHeaders
-    });
-  }
-};
+const UPSTREAM='https://script.google.com/macros/s/AKfycbzChH6sHvZNK1-ymmlekHlRHQVJkM4VOjF-wH8tK-3-TI3Y1vliKPwkpxjrQX_5YafK/exec';
+const html=(title,msg)=>new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body dir="rtl" style="font-family:Arial;text-align:center;background:#f5f7f7;padding:15vh 16px"><main style="max-width:520px;margin:auto;background:#fff;border-radius:18px;padding:32px;box-shadow:0 8px 30px #0001"><div style="font-size:52px;color:#0f3b3a">✓</div><h1>${title}</h1><p style="font-size:20px;line-height:2">${msg}</p></main>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}});
+async function call(r,action){const u=new URL(UPSTREAM),i=new URL(r.url);i.searchParams.forEach((v,k)=>u.searchParams.append(k,v));if(action)u.searchParams.set('action',action);const h=new Headers(r.headers);h.delete('host');h.delete('content-length');const x={method:r.method,headers:h,redirect:'follow'};if(r.method==='POST')x.body=r.body;return fetch(u,x)}
+export default{async fetch(r){if(!['GET','POST'].includes(r.method))return new Response('Method Not Allowed',{status:405});const i=new URL(r.url),a=i.searchParams.get('action');if(r.method==='GET'&&(a==='approve'||a==='repeat')){const s=await call(r,'status');let j;try{j=await s.json()}catch(e){}if(!j||j.ok===false)return html('الرابط غير متاح',j?.error||'انتهت صلاحية هذا الرابط.');if(j.decision&&j.decision!=='pending')return html('تم اتخاذ القرار مسبقًا',a==='approve'?'تم اعتماد هذا التسميع مسبقًا.':'تم طلب إعادة هذا التسميع مسبقًا.');const x=await call(r);if(!x.ok)return new Response(await x.text(),{status:x.status});return html(a==='approve'?'تم اعتماد التسميع':'تم طلب الإعادة',a==='approve'?'تم اعتماد تسميع الطفل بنجاح.':'تم إرسال طلب إعادة الخمس آيات إلى التطبيق.')}const x=await call(r),h=new Headers(x.headers);h.set('cache-control','no-store');h.set('access-control-allow-origin','*');return new Response(x.body,{status:x.status,headers:h})}};
