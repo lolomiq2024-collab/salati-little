@@ -3,6 +3,7 @@ package com.salatilittle.app
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -109,6 +110,11 @@ fun SalatiLittleApp(context: Context) {
     var tab by remember { mutableIntStateOf(0) }
     var screen by remember { mutableStateOf("home") }
     var progress by remember { mutableIntStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getInt("progress", 0)) }
+    val quran = remember { loadQuran(context) }
+    var juz by remember { mutableIntStateOf(30) }
+    var surah by remember { mutableStateOf<Surah?>(null) }
+    val goBack: () -> Unit = { if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
+    BackHandler(enabled = screen != "home") { goBack() }
     val saveProgress: (Int) -> Unit = { value ->
         progress = value.coerceIn(0, 100)
         context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit().putInt("progress", progress).apply()
@@ -119,7 +125,7 @@ fun SalatiLittleApp(context: Context) {
             Image(painterResource(R.drawable.bg_main), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Scaffold(
                 containerColor = Color.Transparent,
-                topBar = { if (screen != "home") InnerTopBar { screen = "home"; tab = 0 } },
+                topBar = { if (screen != "home") InnerTopBar { goBack() } },
                 bottomBar = {
                     NavigationBar(containerColor = Color.White) {
                         NavigationBarItem(selected = tab == 0, onClick = { tab = 0; screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("الرئيسية") })
@@ -133,6 +139,8 @@ fun SalatiLittleApp(context: Context) {
                         "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress)
                         "game" -> OrderingGame(progress, saveProgress)
                         "parent" -> ParentArea(progress)
+                        "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
+                        "surah" -> surah?.let { SurahScreen(quran, it) }
                         else -> Home(progress) { destination -> screen = destination }
                     }
                 }
@@ -201,6 +209,7 @@ fun Home(progress: Int, open: (String) -> Unit) {
         item { Tile("تعلم الوضوء", R.drawable.ic_home_wudu) { open("wudu") } }
         item { Tile("تعلم الصلاة", R.drawable.ic_home_prayer) { open("prayer") } }
         item { Tile("لعبة الترتيب", R.drawable.ic_home_game) { open("game") } }
+        item { Tile("جزء عمّ وتبارك", R.drawable.ic_home_quran) { open("quran") } }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.School, null, tint = Gold); Spacer(Modifier.size(12.dp)); Text("نصيحة اليوم: التعلم يحتاج إلى صبر وتكرار.", color = Ink) }
