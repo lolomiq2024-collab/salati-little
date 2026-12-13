@@ -47,11 +47,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 
 private const val ARABIC_RECOGNITION_LOCALE = "ar-SA"
 
+private data class SpeechCandidate(val text: String, val confidence: Float)
+
 /** غلاف بسيط حول التعرف على الكلام في أندرويد. */
 private class Listener(
     private val context: Context,
     private val onListening: (Boolean) -> Unit,
-    private val onHeard: (List<String>) -> Unit,
+    private val onHeard: (List<SpeechCandidate>) -> Unit,
     private val onFailed: (Int) -> Unit
 ) : RecognitionListener {
     private var recognizer: SpeechRecognizer? = null
@@ -83,7 +85,9 @@ private class Listener(
 
     override fun onResults(results: Bundle) {
         stop()
-        onHeard(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+        val texts = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        val confidence = results.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: floatArrayOf()
+        onHeard(texts.mapIndexed { index, text -> SpeechCandidate(text, confidence.getOrNull(index) ?: -1f) })
     }
 
     override fun onError(error: Int) {
@@ -141,12 +145,19 @@ fun MemorizeScreen(surah: Surah) {
             onHeard = { options ->
                 val expected = acceptedForms(surah.verses[index], surah.simple[index])
                 // نأخذ أقرب الاحتمالات التي اقترحها الهاتف
-                val best = options.map { "$previous $it".trim() }
-                    .map { it to checkRecitation(expected, it) }
-                    .maxByOrNull { (_, r) -> r.words.count { it == WordStatus.CORRECT } * 2 - r.words.count { it == WordStatus.WRONG || it == WordStatus.MISSED } - r.extra }
+                val best = options.map { candidate ->
+                    val text = "$previous ${candidate.text}".trim()
+                    text to (candidate.confidence to checkRecitation(expected, text))
+                }.maxByOrNull { (_, scored) ->
+                    val (confidence, r) = scored
+                    r.words.count { it == WordStatus.CORRECT } * 2 -
+                        r.words.count { it == WordStatus.WRONG || it == WordStatus.MISSED } -
+                        r.extra + confidence.coerceAtLeast(0f)
+                }
                 if (best == null) message = "لم أسمعك جيداً، حاول مرة أخرى"
                 else {
-                    val (text, check) = best
+                    val (text, scored) = best
+                    val check = scored.second
                     heard = text
                     result = check
                     val mistake = check.words.any { it == WordStatus.WRONG || it == WordStatus.MISSED }
