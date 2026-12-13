@@ -124,6 +124,7 @@ fun SalatiLittleApp(context: Context) {
     val quran = remember { loadQuran(context) }
     var juz by remember { mutableIntStateOf(30) }
     var surah by remember { mutableStateOf<Surah?>(null) }
+    var tajweedChapter by remember { mutableStateOf<String?>(null) }
     var parentEmail by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(PARENT_EMAIL_PREF, "").orEmpty()) }
     var parentEmailDraft by remember { mutableStateOf(parentEmail) }
     var childName by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(CHILD_NAME_PREF, "").orEmpty()) }
@@ -132,7 +133,7 @@ fun SalatiLittleApp(context: Context) {
     var childAgeDraft by remember { mutableStateOf(childAge) }
     var invalidParentEmail by remember { mutableStateOf(false) }
     var invalidChildData by remember { mutableStateOf(false) }
-    val goBack: () -> Unit = { if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
+    val goBack: () -> Unit = { if (screen == "tajweed" && tajweedChapter != null) tajweedChapter = null else if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
     BackHandler(enabled = screen != "home") { goBack() }
     val saveProgress: (Int) -> Unit = { value ->
         progress = value.coerceIn(0, 100)
@@ -211,11 +212,12 @@ fun SalatiLittleApp(context: Context) {
                         "wudu" -> LessonList("تعلم الوضوء", wudu, progress, saveProgress)
                         "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress)
                         "game" -> OrderingGame(progress, saveProgress)
+                        "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
                         "parent" -> ParentArea(progress)
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
                         "surah" -> surah?.let { SurahScreen(quran, it) { screen = "hifz" } }
                         "hifz" -> surah?.let { MemorizeScreen(it) }
-                        else -> Home(progress) { destination -> screen = destination }
+                        else -> Home(progress) { destination -> tajweedChapter = null; screen = destination }
                     }
                 }
             }
@@ -284,6 +286,7 @@ fun Home(progress: Int, open: (String) -> Unit) {
         item { Tile("تعلم الصلاة", R.drawable.ic_home_prayer) { open("prayer") } }
         item { Tile("لعبة الترتيب", R.drawable.ic_home_game) { open("game") } }
         item { Tile("جزء عمّ وتبارك", R.drawable.ic_home_quran) { open("quran") } }
+        item { Tile("أحكام التجويد", R.drawable.ic_home_tajweed) { open("tajweed") } }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.School, null, tint = Gold); Spacer(Modifier.size(12.dp)); Text("نصيحة اليوم: التعلم يحتاج إلى صبر وتكرار.", color = Ink) }
