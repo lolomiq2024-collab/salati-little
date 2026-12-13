@@ -164,6 +164,8 @@ fun MemorizeScreen(surah: Surah) {
     var listening by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<Int?>(null) }
     var done by remember { mutableStateOf(doneVerses(context)) }
+    var sending by remember { mutableStateOf(false) }
+    var sent by remember(groupStart, surah.number) { mutableStateOf(false) }
 
     val player = remember { VersePlayer(onVerse = { playing = it }, onError = { message = "تعذّر تشغيل الصوت. تأكد من اتصال الإنترنت." }) }
 
@@ -195,10 +197,6 @@ fun MemorizeScreen(surah: Surah) {
                     heard = text
                     result = check
                     saveHeardForParents(context, surah, groupStart, groupEnd, text, check)
-                    sendRecitationToParent(context, surah, groupStart, groupEnd, text, check) { sent ->
-                        if (sent) message = "تم إرسال التسميع للوالدين بانتظار اعتمادهم"
-                        else message = "تم حفظ التسميع، تعذر إرسال البريد حاليًا"
-                    }
                     val mistake = check.words.any { it == WordStatus.WRONG || it == WordStatus.MISSED }
                     message = when {
                         check.passed -> { passed(); "أحسنت! تلاوة صحيحة" }
@@ -238,7 +236,7 @@ fun MemorizeScreen(surah: Surah) {
     fun recite(append: Boolean) {
         player.stop()
         previous = if (append) heard else ""
-        if (!append) { heard = ""; result = null }
+        if (!append) { heard = ""; result = null; sent = false }
         hidden = true
         if (!SpeechRecognizer.isRecognitionAvailable(context)) message = "خدمة التعرف على الكلام غير متوفرة في هذا الهاتف"
         else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -283,12 +281,28 @@ fun MemorizeScreen(surah: Surah) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { if (listening) listener.stop() else recite(false) }) { Text(if (listening) "إلغاء" else "🎤 سمّع") }
             if (!listening && result?.words?.any { it == WordStatus.PENDING } == true) Button(onClick = { recite(true) }) { Text("أكمل الخمس آيات") }
+            if (!listening && result != null) {
+                Button(
+                    onClick = {
+                        if (!sending && !sent) {
+                            sending = true
+                            sendRecitationToParent(context, surah, groupStart, groupEnd, heard, result!!) { delivered ->
+                                sending = false
+                                if (delivered) sent = true
+                                message = if (delivered) "تم إرسال التسميع للوالدين بانتظار اعتمادهم" else "تم حفظ التسميع، تعذر إرسال البريد حاليًا"
+                            }
+                        }
+                    },
+                    enabled = !sending && !sent
+                ) { Text(if (sending) "جارٍ الإرسال..." else if (sent) "تم الإرسال" else "إرسال للوالدين") }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { goTo((index - RECITATION_GROUP_SIZE).coerceAtLeast(0)) }, enabled = index > 0) { Text("الخمس السابقة") }
             Button(onClick = { goTo(index + RECITATION_GROUP_SIZE) }, enabled = index + RECITATION_GROUP_SIZE <= surah.verses.lastIndex) { Text("الخمس التالية") }
         }
         if (heard.isNotEmpty()) Text("ما سمعه الهاتف: $heard", color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
+        Text("لا يُرسل التسميع تلقائيًا. راجع النتيجة واضغط «إرسال للوالدين» عند رغبتك.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Text("التسميع الآلي يكشف الكلمات الخاطئة والناقصة فقط، ولا يصحح التجويد أو التشكيل. راجع مع معلم.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
     }
 }

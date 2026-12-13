@@ -270,7 +270,7 @@ fun Tile(title: String, @DrawableRes icon: Int, done: Boolean = false, enabled: 
 @Composable
 fun Home(progress: Int, open: (String) -> Unit) {
     TileGrid {
-        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("تعليم الصلاة للأطفال", "هيا نتعلم الصلاة خطوة بخطوة") }
+        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("القرآن الكريم للأطفال", "هيا نتعلم القرآن خطوة بخطوة") }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Scrim), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
