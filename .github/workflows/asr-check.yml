@@ -23,6 +23,6 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
           pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q openai-whisper "transformers<5" "onnx<1.18" onnxruntime sherpa-onnx==2.0.4 numpy
+          pip install -q openai-whisper "transformers<5" "onnx==1.17.0" ml_dtypes onnxruntime sherpa-onnx==2.0.4 numpy
       - run: bash tools/asr/build_model.sh ${{ matrix.size }} model-${{ matrix.size }}
       - run: python tools/asr/test_model.py model-${{ matrix.size }} 0.8
