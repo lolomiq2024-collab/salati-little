@@ -53,11 +53,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import org.json.JSONObject
 
-private val QuranFont = FontFamily(Font(R.font.amiri_regular))
+internal val QuranFont = FontFamily(Font(R.font.amiri_regular))
 private val Green = Color(0xFF0F3B3A)
+internal fun Modifier.messageBox() = background(Color(0xD90F3B3A), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
 private val DoneGreen = Color(0xFF2EBD6B)
 
-data class Surah(val number: Int, val name: String, val verses: List<String>)
+data class Surah(val number: Int, val name: String, val verses: List<String>, val simple: List<String>)
 data class Quran(val basmala: String, val surahs: List<Surah>)
 
 /** نص الجزأين 29 و30 (السور 67-114) من assets، ويعمل دون إنترنت. */
@@ -67,7 +68,8 @@ fun loadQuran(context: Context): Quran {
     val surahs = List(array.length()) { i ->
         val surah = array.getJSONObject(i)
         val verses = surah.getJSONArray("verses")
-        Surah(surah.getInt("id"), surah.getString("name"), List(verses.length()) { verses.getString(it) })
+        val simple = surah.getJSONArray("simple")
+        Surah(surah.getInt("id"), surah.getString("name"), List(verses.length()) { verses.getString(it) }, List(simple.length()) { simple.getString(it) })
     }
     return Quran(root.getString("basmala"), surahs)
 }
@@ -103,10 +105,10 @@ fun SurahList(quran: Quran, juz: Int, onJuz: (Int) -> Unit, open: (Surah) -> Uni
 }
 
 /** يشغّل تلاوة الآيات من الإنترنت (مشاري العفاسي)، آية واحدة أو السورة متتابعة. */
-private class VersePlayer(private val onVerse: (Int?) -> Unit, private val onError: () -> Unit) {
+internal class VersePlayer(private val onVerse: (Int?) -> Unit, private val onError: () -> Unit) {
     private var player: MediaPlayer? = null
 
-    fun play(surah: Surah, index: Int, continuous: Boolean) {
+    fun play(surah: Surah, index: Int, continuous: Boolean, times: Int = 1) {
         release()
         onVerse(index)
         val file = "%03d%03d.mp3".format(java.util.Locale.US, surah.number, index + 1)
@@ -116,7 +118,11 @@ private class VersePlayer(private val onVerse: (Int?) -> Unit, private val onErr
             next.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
             next.setDataSource("https://verses.quran.com/Alafasy/mp3/$file")
             next.setOnPreparedListener { it.start() }
-            next.setOnCompletionListener { if (continuous && index + 1 < surah.verses.size) play(surah, index + 1, true) else stop() }
+            next.setOnCompletionListener {
+                if (times > 1) play(surah, index, continuous, times - 1)
+                else if (continuous && index + 1 < surah.verses.size) play(surah, index + 1, true)
+                else stop()
+            }
             next.setOnErrorListener { _, _, _ -> stop(); onError(); true }
             next.prepareAsync()
         } catch (e: Exception) {
@@ -137,7 +143,7 @@ private class VersePlayer(private val onVerse: (Int?) -> Unit, private val onErr
 }
 
 @Composable
-fun SurahScreen(quran: Quran, surah: Surah) {
+fun SurahScreen(quran: Quran, surah: Surah, memorize: () -> Unit) {
     val context = LocalContext.current
     var playing by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -151,6 +157,7 @@ fun SurahScreen(quran: Quran, surah: Surah) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(onClick = { failed = false; if (playing == null) player.play(surah, 0, true) else player.stop() }) { Text(if (playing == null) "استمع للسورة" else "إيقاف") }
+                Button(onClick = { player.stop(); memorize() }) { Text("🎤 التحفيظ والتسميع") }
                 if (failed) Text("تعذّر تشغيل الصوت. تأكد من اتصال الإنترنت.", color = Color.White, modifier = Modifier.background(Color(0xFFB3261E), RoundedCornerShape(10.dp)).padding(8.dp))
             }
         }

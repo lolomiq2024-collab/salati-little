@@ -113,7 +113,7 @@ fun SalatiLittleApp(context: Context) {
     val quran = remember { loadQuran(context) }
     var juz by remember { mutableIntStateOf(30) }
     var surah by remember { mutableStateOf<Surah?>(null) }
-    val goBack: () -> Unit = { if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
+    val goBack: () -> Unit = { if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
     BackHandler(enabled = screen != "home") { goBack() }
     val saveProgress: (Int) -> Unit = { value ->
         progress = value.coerceIn(0, 100)
@@ -140,7 +140,8 @@ fun SalatiLittleApp(context: Context) {
                         "game" -> OrderingGame(progress, saveProgress)
                         "parent" -> ParentArea(progress)
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
-                        "surah" -> surah?.let { SurahScreen(quran, it) }
+                        "surah" -> surah?.let { SurahScreen(quran, it) { screen = "hifz" } }
+                        "hifz" -> surah?.let { MemorizeScreen(it) }
                         else -> Home(progress) { destination -> screen = destination }
                     }
                 }
