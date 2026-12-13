@@ -60,8 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,8 +72,8 @@ private val Mint = Color(0xFF2D8B72)
 private val Cream = Color(0xFFF7F9F5)
 private val Gold = Color(0xFFE4A93A)
 private val Ink = Color(0xFF20302B)
-private val PurpleTop = Color(0xFF8E2DB8)
-private val PurpleBottom = Color(0xFF5B2A9D)
+private val Night = Color(0xFF0F3B3A)
+private val Scrim = Color(0xD90F3B3A)
 private val TitleYellow = Color(0xFFFFD23F)
 
 class MainActivity : ComponentActivity() {
@@ -115,9 +115,9 @@ fun SalatiLittleApp(context: Context) {
     }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = PurpleBottom) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Night) {
+            Image(painterResource(R.drawable.bg_main), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Scaffold(
-                modifier = Modifier.background(Brush.verticalGradient(listOf(PurpleTop, PurpleBottom))),
                 containerColor = Color.Transparent,
                 topBar = { if (screen != "home") InnerTopBar { screen = "home"; tab = 0 } },
                 bottomBar = {
@@ -153,9 +153,11 @@ fun InnerTopBar(onBack: () -> Unit) {
 
 @Composable
 fun ScreenTitle(title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TitleYellow, textAlign = TextAlign.Center)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(Modifier.background(Scrim, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = TitleYellow, textAlign = TextAlign.Center)
         Text(subtitle, color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -179,7 +181,7 @@ fun Tile(title: String, @DrawableRes icon: Int, done: Boolean = false, enabled: 
             if (done) Icon(Icons.Default.Check, "تم", tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).size(28.dp).background(Color(0xFF2EBD6B), CircleShape).border(2.dp, Color.White, CircleShape).padding(4.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.background(Scrim, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
 
@@ -188,7 +190,7 @@ fun Home(progress: Int, open: (String) -> Unit) {
     TileGrid {
         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("تعليم الصلاة للأطفال", "هيا نتعلم الصلاة خطوة بخطوة") }
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = .15f)), shape = RoundedCornerShape(24.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Scrim), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.ChildCare, null, tint = Color.White, modifier = Modifier.size(40.dp)); Spacer(Modifier.size(12.dp)); Text("رحلتك التعليمية", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     Text("أكملت $progress% من الدروس", color = Color.White)
@@ -259,7 +261,7 @@ fun OrderingGame(progress: Int, save: (Int) -> Unit) {
 @Composable
 fun ParentArea(progress: Int) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("منطقة الوالدين", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = TitleYellow)
+        ScreenTitle("منطقة الوالدين", "متابعة تقدم الطفل")
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("تقدم الطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp); LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()); Text("نسبة الإنجاز: $progress%") }
         }
