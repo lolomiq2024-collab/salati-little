@@ -1,0 +1,3 @@
+name = "salati-parent-sync"
+main = "salati-parent-sync.js"
+compatibility_date = "2026-12-13"

@@ -10,7 +10,7 @@ import java.net.URL
 internal const val PARENT_EMAIL_PREF = "parent_email"
 internal const val CHILD_NAME_PREF = "child_name"
 internal const val CHILD_AGE_PREF = "child_age"
-internal const val PARENT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzChH6sHvZNK1-ymmlekHlRHQVJkM4VOjF-wH8tK-3-TI3Y1vliKPwkpxjrQX_5YafK/exec"
+internal const val PARENT_WEB_APP_URL = "https://salati-parent-sync.salati-little.workers.dev"
 
 /** يرسل نتيجة مجموعة التسميع إلى Gmail الوالد عبر Google Apps Script. */
 internal fun sendRecitationToParent(
