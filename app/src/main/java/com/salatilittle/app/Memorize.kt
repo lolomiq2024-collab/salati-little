@@ -46,6 +46,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
 private const val ARABIC_RECOGNITION_LOCALE = "ar-SA"
+private const val RECITATION_GROUP_SIZE = 5
+private const val LAST_HEARD_TEXT = "last_heard_text"
+private const val LAST_HEARD_GROUP = "last_heard_group"
+private const val LAST_HEARD_RESULT = "last_heard_result"
 
 private data class SpeechCandidate(val text: String, val confidence: Float)
 
@@ -118,10 +122,27 @@ private fun saveVerse(context: Context, surah: Surah, index: Int) {
     editor.apply()
 }
 
+private fun saveHeardForParents(context: Context, surah: Surah, start: Int, end: Int, heard: String, result: Recitation) {
+    context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit()
+        .putString(LAST_HEARD_TEXT, heard)
+        .putString(LAST_HEARD_GROUP, "سورة ${surah.name}، الآيات ${start + 1}-${end + 1}")
+        .putString(LAST_HEARD_RESULT, when {
+            result.passed -> "صحيحة"
+            result.extra > 0 -> "تحتاج مراجعة؛ كلمات زائدة: ${result.extra}"
+            else -> "تحتاج مراجعة؛ توجد كلمات ناقصة أو خاطئة"
+        })
+        .putLong("last_heard_time", System.currentTimeMillis())
+        .apply()
+}
+
 @Composable
 fun MemorizeScreen(surah: Surah) {
     val context = LocalContext.current
-    var index by remember { mutableIntStateOf(surah.verses.indices.firstOrNull { "${surah.number}:$it" !in doneVerses(context) } ?: 0) }
+    val firstPending = remember(surah.number) { surah.verses.indices.firstOrNull { "${surah.number}:$it" !in doneVerses(context) } ?: 0 }
+    var index by remember(surah.number) { mutableIntStateOf((firstPending / RECITATION_GROUP_SIZE) * RECITATION_GROUP_SIZE) }
+    val groupStart = index
+    val groupEnd = minOf(groupStart + RECITATION_GROUP_SIZE - 1, surah.verses.lastIndex)
+    val groupWords = remember(groupStart, surah.number) { (groupStart..groupEnd).flatMap { verseWords(surah.verses[it]) } }
     var hidden by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Recitation?>(null) }
     var heard by remember { mutableStateOf("") }
@@ -134,16 +155,16 @@ fun MemorizeScreen(surah: Surah) {
     val player = remember { VersePlayer(onVerse = { playing = it }, onError = { message = "تعذّر تشغيل الصوت. تأكد من اتصال الإنترنت." }) }
 
     fun passed() {
-        saveVerse(context, surah, index)
+        (groupStart..groupEnd).forEach { saveVerse(context, surah, it) }
         done = doneVerses(context)
     }
 
-    val listener = remember {
+    val listener = remember(groupStart, surah.number) {
         Listener(
             context,
             onListening = { listening = it },
             onHeard = { options ->
-                val expected = acceptedForms(surah.verses[index], surah.simple[index])
+                val expected = (groupStart..groupEnd).flatMap { acceptedForms(surah.verses[it], surah.simple[it]) }
                 // نأخذ أقرب الاحتمالات التي اقترحها الهاتف
                 val best = options.map { candidate ->
                     val text = "$previous ${candidate.text}".trim()
@@ -160,6 +181,7 @@ fun MemorizeScreen(surah: Surah) {
                     val check = scored.second
                     heard = text
                     result = check
+                    saveHeardForParents(context, surah, groupStart, groupEnd, text, check)
                     val mistake = check.words.any { it == WordStatus.WRONG || it == WordStatus.MISSED }
                     message = when {
                         check.passed -> { passed(); "أحسنت! تلاوة صحيحة" }
@@ -167,7 +189,7 @@ fun MemorizeScreen(surah: Surah) {
                         check.extra > 0 -> "سمعت كلمات زائدة، أعد الآية"
                         else -> "أحسنت، أكمل بقية الآية"
                     }
-                    if (mistake) player.play(surah, index, false)
+                    if (mistake) player.play(surah, groupStart, true, endIndex = groupEnd)
                 }
             },
             onFailed = { error ->
@@ -181,7 +203,7 @@ fun MemorizeScreen(surah: Surah) {
             }
         )
     }
-    DisposableEffect(Unit) { onDispose { listener.stop(); player.release() } }
+    DisposableEffect(groupStart) { onDispose { listener.stop(); player.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { listener.stop(); player.stop() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -212,7 +234,7 @@ fun MemorizeScreen(surah: Surah) {
     }
 
     val text = buildAnnotatedString {
-        verseWords(surah.verses[index]).forEachIndexed { i, word ->
+        groupWords.forEachIndexed { i, word ->
             when (result?.words?.get(i)) {
                 WordStatus.CORRECT -> withStyle(SpanStyle(color = Color(0xFF12805C))) { append(word) }
                 WordStatus.WRONG, WordStatus.MISSED -> withStyle(SpanStyle(color = Color(0xFFC62828))) { append(word) }
@@ -223,25 +245,25 @@ fun MemorizeScreen(surah: Surah) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScreenTitle("تحفيظ سورة ${surah.name}", "الآية ${index + 1} من ${surah.verses.size}" + if ("${surah.number}:$index" in done) " ✓" else "")
+        ScreenTitle("تحفيظ سورة ${surah.name}", "الآيات ${groupStart + 1} إلى ${groupEnd + 1} معًا" + if ((groupStart..groupEnd).all { "${surah.number}:$it" in done }) " ✓" else "")
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF0)), shape = RoundedCornerShape(18.dp)) {
             Text(text, Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF0F3B3A), style = TextStyle(fontFamily = QuranFont, fontSize = 28.sp, lineHeight = 54.sp, textDirection = TextDirection.Rtl, textAlign = TextAlign.Center))
         }
         Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { listener.stop(); if (playing == null) player.play(surah, index, false) else player.stop() }) { Text(if (playing == null) "استمع" else "إيقاف") }
-            Button(onClick = { listener.stop(); player.play(surah, index, false, times = 3) }) { Text("كرّر ٣ مرات") }
+            Button(onClick = { listener.stop(); if (playing == null) player.play(surah, groupStart, true, endIndex = groupEnd) else player.stop() }) { Text(if (playing == null) "استمع للخمس آيات" else "إيقاف") }
+            Button(onClick = { listener.stop(); player.play(surah, groupStart, true, times = 3, endIndex = groupEnd) }) { Text("كرّر ٣ مرات") }
             Button(onClick = { hidden = !hidden; result = null }) { Text(if (hidden) "أظهر" else "أخفِ") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { if (listening) listener.stop() else recite(false) }) { Text(if (listening) "إلغاء" else "🎤 سمّع") }
-            if (!listening && result?.words?.any { it == WordStatus.PENDING } == true) Button(onClick = { recite(true) }) { Text("أكمل الآية") }
+            if (!listening && result?.words?.any { it == WordStatus.PENDING } == true) Button(onClick = { recite(true) }) { Text("أكمل الخمس آيات") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { goTo(index - 1) }, enabled = index > 0) { Text("السابقة") }
-            Button(onClick = { goTo(index + 1) }, enabled = index < surah.verses.lastIndex) { Text("التالية") }
+            Button(onClick = { goTo((index - RECITATION_GROUP_SIZE).coerceAtLeast(0)) }, enabled = index > 0) { Text("الخمس السابقة") }
+            Button(onClick = { goTo(index + RECITATION_GROUP_SIZE) }, enabled = index + RECITATION_GROUP_SIZE <= surah.verses.lastIndex) { Text("الخمس التالية") }
         }
-        Button(onClick = { passed(); message = "تم تسجيل الآية محفوظة" }) { Text("سمّعها صحيحة (للوالدين)") }
+        Button(onClick = { passed(); message = "تم تسجيل الخمس آيات محفوظة" }) { Text("سمّعها صحيحة (للوالدين)") }
         if (heard.isNotEmpty()) Text("ما سمعه الهاتف: $heard", color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Text("التسميع الآلي يكشف الكلمات الخاطئة والناقصة فقط، ولا يصحح التجويد أو التشكيل. راجع مع معلم.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
     }

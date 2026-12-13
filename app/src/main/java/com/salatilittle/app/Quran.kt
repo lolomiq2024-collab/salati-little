@@ -108,7 +108,7 @@ fun SurahList(quran: Quran, juz: Int, onJuz: (Int) -> Unit, open: (Surah) -> Uni
 internal class VersePlayer(private val onVerse: (Int?) -> Unit, private val onError: () -> Unit) {
     private var player: MediaPlayer? = null
 
-    fun play(surah: Surah, index: Int, continuous: Boolean, times: Int = 1) {
+    fun play(surah: Surah, index: Int, continuous: Boolean, times: Int = 1, endIndex: Int = surah.verses.lastIndex) {
         release()
         onVerse(index)
         val file = "%03d%03d.mp3".format(java.util.Locale.US, surah.number, index + 1)
@@ -119,8 +119,8 @@ internal class VersePlayer(private val onVerse: (Int?) -> Unit, private val onEr
             next.setDataSource("https://verses.quran.com/Alafasy/mp3/$file")
             next.setOnPreparedListener { it.start() }
             next.setOnCompletionListener {
-                if (times > 1) play(surah, index, continuous, times - 1)
-                else if (continuous && index + 1 < surah.verses.size) play(surah, index + 1, true)
+                if (times > 1) play(surah, index, continuous, times - 1, endIndex)
+                else if (continuous && index < endIndex) play(surah, index + 1, true, endIndex = endIndex)
                 else stop()
             }
             next.setOnErrorListener { _, _, _ -> stop(); onError(); true }

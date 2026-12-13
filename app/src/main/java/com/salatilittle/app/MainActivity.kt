@@ -279,10 +279,25 @@ fun OrderingGame(progress: Int, save: (Int) -> Unit) {
 
 @Composable
 fun ParentArea(progress: Int) {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val lastHeard = prefs.getString("last_heard_text", "").orEmpty()
+    val lastGroup = prefs.getString("last_heard_group", "").orEmpty()
+    val lastResult = prefs.getString("last_heard_result", "").orEmpty()
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenTitle("منطقة الوالدين", "متابعة تقدم الطفل")
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("تقدم الطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp); LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()); Text("نسبة الإنجاز: $progress%") }
+        }
+        if (lastHeard.isNotEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF0)), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("آخر تسميع للطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+                    Text(lastGroup, color = Ink)
+                    Text("النتيجة: $lastResult", color = if (lastResult == "صحيحة") Color(0xFF12805C) else Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                    Text(lastHeard, color = Ink, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)), shape = RoundedCornerShape(18.dp)) { Text("تنبيه: هذا الإصدار تجريبي. راجع المحتوى مع جهة شرعية موثوقة قبل اعتماده للتعليم العام.", Modifier.padding(18.dp), color = Ink) }
     }
