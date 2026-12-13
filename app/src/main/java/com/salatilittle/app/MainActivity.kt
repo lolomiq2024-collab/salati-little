@@ -94,10 +94,10 @@ private val prayer = listOf(
 fun SalatiLittleApp(context: Context) {
     var tab by remember { mutableIntStateOf(0) }
     var screen by remember { mutableStateOf("home") }
-    var progress by remember { mutableIntStateOf(context.getPreferences(0).getInt("progress", 0)) }
+    var progress by remember { mutableIntStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getInt("progress", 0)) }
     val saveProgress: (Int) -> Unit = { value ->
         progress = value.coerceIn(0, 100)
-        context.getPreferences(0).edit().putInt("progress", progress).apply()
+        context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit().putInt("progress", progress).apply()
     }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
