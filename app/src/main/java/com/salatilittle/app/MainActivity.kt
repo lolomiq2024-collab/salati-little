@@ -50,6 +50,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -123,6 +124,9 @@ fun SalatiLittleApp(context: Context) {
     val quran = remember { loadQuran(context) }
     var juz by remember { mutableIntStateOf(30) }
     var surah by remember { mutableStateOf<Surah?>(null) }
+    var parentEmail by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(PARENT_EMAIL_PREF, "").orEmpty()) }
+    var parentEmailDraft by remember { mutableStateOf(parentEmail) }
+    var invalidParentEmail by remember { mutableStateOf(false) }
     val goBack: () -> Unit = { if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
     BackHandler(enabled = screen != "home") { goBack() }
     val saveProgress: (Int) -> Unit = { value ->
@@ -131,6 +135,34 @@ fun SalatiLittleApp(context: Context) {
     }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
+        if (parentEmail.isBlank()) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("إعداد بريد الوالدين", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("أدخل بريد الوالد الذي ستصل إليه نتائج تسميع الخمس آيات وروابط اعتمادها أو طلب إعادتها.", textAlign = TextAlign.Center)
+                        TextField(
+                            value = parentEmailDraft,
+                            onValueChange = { parentEmailDraft = it; invalidParentEmail = false },
+                            label = { Text("بريد الوالد") },
+                            singleLine = true,
+                            isError = invalidParentEmail
+                        )
+                        if (invalidParentEmail) Text("أدخل بريدًا إلكترونيًا صحيحًا", color = Color(0xFFC62828))
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val email = parentEmailDraft.trim()
+                        if (email.contains("@") && email.contains(".")) {
+                            context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit().putString(PARENT_EMAIL_PREF, email).apply()
+                            parentEmail = email
+                        } else invalidParentEmail = true
+                    }) { Text("حفظ البريد") }
+                }
+            )
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = Night) {
             Image(painterResource(R.drawable.bg_main), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Scaffold(

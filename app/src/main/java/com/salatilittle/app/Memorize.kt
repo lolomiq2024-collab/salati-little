@@ -195,6 +195,10 @@ fun MemorizeScreen(surah: Surah) {
                     heard = text
                     result = check
                     saveHeardForParents(context, surah, groupStart, groupEnd, text, check)
+                    sendRecitationToParent(context, surah, groupStart, groupEnd, text, check) { sent ->
+                        if (sent) message = "تم إرسال التسميع للوالدين بانتظار اعتمادهم"
+                        else message = "تم حفظ التسميع، تعذر إرسال البريد حاليًا"
+                    }
                     val mistake = check.words.any { it == WordStatus.WRONG || it == WordStatus.MISSED }
                     message = when {
                         check.passed -> { passed(); "أحسنت! تلاوة صحيحة" }
@@ -216,7 +220,15 @@ fun MemorizeScreen(surah: Surah) {
             }
         )
     }
-    DisposableEffect(groupStart) { onDispose { listener.stop(); player.release() } }
+    DisposableEffect(groupStart) {
+        refreshParentDecision(context) { decision ->
+            when (decision) {
+                "approved" -> { passed(); message = "اعتمد الوالدان التسميع، أحسنت" }
+                "repeat" -> message = "طلب الوالدان إعادة هذه الخمس آيات، حاول مرة أخرى"
+            }
+        }
+        onDispose { listener.stop(); player.release() }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { listener.stop(); player.stop() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
