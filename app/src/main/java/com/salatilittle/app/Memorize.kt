@@ -50,6 +50,7 @@ private const val RECITATION_GROUP_SIZE = 5
 private const val LAST_HEARD_TEXT = "last_heard_text"
 private const val LAST_HEARD_GROUP = "last_heard_group"
 private const val LAST_HEARD_RESULT = "last_heard_result"
+private const val LAST_HEARD_DECISION = "last_heard_decision"
 
 private data class SpeechCandidate(val text: String, val confidence: Float)
 
@@ -131,8 +132,20 @@ private fun saveHeardForParents(context: Context, surah: Surah, start: Int, end:
             result.extra > 0 -> "تحتاج مراجعة؛ كلمات زائدة: ${result.extra}"
             else -> "تحتاج مراجعة؛ توجد كلمات ناقصة أو خاطئة"
         })
+        .putString(LAST_HEARD_DECISION, "pending")
         .putLong("last_heard_time", System.currentTimeMillis())
         .apply()
+}
+
+private fun parentInstruction(context: Context, surah: Surah, start: Int, end: Int): String {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val group = "سورة ${surah.name}، الآيات ${start + 1}-${end + 1}"
+    if (prefs.getString(LAST_HEARD_GROUP, null) != group) return "استمع للخمس آيات، ثم أخفها وسمّعها"
+    return when (prefs.getString(LAST_HEARD_DECISION, "pending")) {
+        "repeat" -> "طلب الوالدان إعادة هذه الخمس آيات، حاول مرة أخرى"
+        "approved" -> "اعتمد الوالدان تسميع هذه الخمس آيات"
+        else -> "نتيجة التسميع بانتظار اعتماد الوالدين"
+    }
 }
 
 @Composable
@@ -147,7 +160,7 @@ fun MemorizeScreen(surah: Surah) {
     var result by remember { mutableStateOf<Recitation?>(null) }
     var heard by remember { mutableStateOf("") }
     var previous by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("استمع للآية، ثم أخفها وسمّعها") }
+    var message by remember(groupStart, surah.number) { mutableStateOf(parentInstruction(context, surah, groupStart, groupEnd)) }
     var listening by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<Int?>(null) }
     var done by remember { mutableStateOf(doneVerses(context)) }
