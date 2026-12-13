@@ -195,7 +195,7 @@ fun OrderingGame(progress: Int, save: (Int) -> Unit) {
         Text("لعبة ترتيب الصلاة", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink)
         Text(message, color = Color.Gray)
         items.forEach { item ->
-            Card(modifier = Modifier.fillMaxWidth().clickable {
+            Card(modifier = Modifier.fillMaxWidth().clickable(enabled = next < correct.size) {
                 if (item == correct[next]) { next++; message = if (next == correct.size) "أحسنت! رتبت الخطوات بشكل صحيح." else "رائع، اختر الخطوة التالية."; if (next == correct.size) save(100) }
                 else message = "حاول مرة أخرى: ما الخطوة التالية؟"
             }, colors = CardDefaults.cardColors(containerColor = Color.White)) { Text(item, Modifier.padding(18.dp).fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
