@@ -126,7 +126,12 @@ fun SalatiLittleApp(context: Context) {
     var surah by remember { mutableStateOf<Surah?>(null) }
     var parentEmail by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(PARENT_EMAIL_PREF, "").orEmpty()) }
     var parentEmailDraft by remember { mutableStateOf(parentEmail) }
+    var childName by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(CHILD_NAME_PREF, "").orEmpty()) }
+    var childAge by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(CHILD_AGE_PREF, "").orEmpty()) }
+    var childNameDraft by remember { mutableStateOf(childName) }
+    var childAgeDraft by remember { mutableStateOf(childAge) }
     var invalidParentEmail by remember { mutableStateOf(false) }
+    var invalidChildData by remember { mutableStateOf(false) }
     val goBack: () -> Unit = { if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
     BackHandler(enabled = screen != "home") { goBack() }
     val saveProgress: (Int) -> Unit = { value ->
@@ -135,13 +140,27 @@ fun SalatiLittleApp(context: Context) {
     }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
-        if (parentEmail.isBlank()) {
+        if (parentEmail.isBlank() || childName.isBlank() || childAge.isBlank()) {
             AlertDialog(
                 onDismissRequest = {},
                 title = { Text("إعداد بريد الوالدين", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("أدخل بريد الوالد الذي ستصل إليه نتائج تسميع الخمس آيات وروابط اعتمادها أو طلب إعادتها.", textAlign = TextAlign.Center)
+                        Text("أدخل اسم الطفل وعمره وبريد الوالد الذي ستصل إليه نتائج تسميع الخمس آيات وروابط اعتمادها أو طلب إعادتها.", textAlign = TextAlign.Center)
+                        TextField(
+                            value = childNameDraft,
+                            onValueChange = { childNameDraft = it; invalidChildData = false },
+                            label = { Text("اسم الطفل") },
+                            singleLine = true,
+                            isError = invalidChildData
+                        )
+                        TextField(
+                            value = childAgeDraft,
+                            onValueChange = { childAgeDraft = it; invalidChildData = false },
+                            label = { Text("عمر الطفل") },
+                            singleLine = true,
+                            isError = invalidChildData
+                        )
                         TextField(
                             value = parentEmailDraft,
                             onValueChange = { parentEmailDraft = it; invalidParentEmail = false },
@@ -149,16 +168,28 @@ fun SalatiLittleApp(context: Context) {
                             singleLine = true,
                             isError = invalidParentEmail
                         )
+                        if (invalidChildData) Text("أدخل اسم الطفل وعمرًا صحيحًا", color = Color(0xFFC62828))
                         if (invalidParentEmail) Text("أدخل بريدًا إلكترونيًا صحيحًا", color = Color(0xFFC62828))
                     }
                 },
                 confirmButton = {
                     Button(onClick = {
                         val email = parentEmailDraft.trim()
-                        if (email.contains("@") && email.contains(".")) {
-                            context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit().putString(PARENT_EMAIL_PREF, email).apply()
+                        val age = childAgeDraft.trim().toIntOrNull()
+                        val validChild = childNameDraft.trim().isNotEmpty() && age != null && age in 1..99
+                        val validEmail = email.contains("@") && email.contains(".")
+                        invalidChildData = !validChild
+                        invalidParentEmail = !validEmail
+                        if (validChild && validEmail) {
+                            context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit()
+                                .putString(PARENT_EMAIL_PREF, email)
+                                .putString(CHILD_NAME_PREF, childNameDraft.trim())
+                                .putString(CHILD_AGE_PREF, age.toString())
+                                .apply()
                             parentEmail = email
-                        } else invalidParentEmail = true
+                            childName = childNameDraft.trim()
+                            childAge = age.toString()
+                        }
                     }) { Text("حفظ البريد") }
                 }
             )
