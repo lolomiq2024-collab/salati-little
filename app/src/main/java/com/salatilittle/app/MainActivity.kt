@@ -4,7 +4,10 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,23 +15,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChildCare
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,7 +48,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,7 +59,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +72,9 @@ private val Mint = Color(0xFF2D8B72)
 private val Cream = Color(0xFFF7F9F5)
 private val Gold = Color(0xFFE4A93A)
 private val Ink = Color(0xFF20302B)
+private val PurpleTop = Color(0xFF8E2DB8)
+private val PurpleBottom = Color(0xFF5B2A9D)
+private val TitleYellow = Color(0xFFFFD23F)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,25 +83,25 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Lesson(val title: String, val description: String, val icon: String)
+data class Lesson(val title: String, val description: String, @DrawableRes val icon: Int)
 
 private val wudu = listOf(
-    Lesson("النية", "نستعد للوضوء وننوي الطهارة للصلاة.", "١"),
-    Lesson("غسل الكفين", "نغسل الكفين ثلاث مرات.", "٢"),
-    Lesson("المضمضة والاستنشاق", "نتمضمض ونستنشق بلطف.", "٣"),
-    Lesson("غسل الوجه", "نغسل الوجه كاملًا.", "٤"),
-    Lesson("غسل اليدين", "نغسل اليد اليمنى ثم اليسرى إلى المرفقين.", "٥"),
-    Lesson("مسح الرأس والأذنين", "نمسح الرأس والأذنين.", "٦"),
-    Lesson("غسل الرجلين", "نغسل الرجل اليمنى ثم اليسرى إلى الكعبين.", "٧")
+    Lesson("النية", "نستعد للوضوء وننوي الطهارة للصلاة.", R.drawable.ic_wudu_niyyah),
+    Lesson("غسل الكفين", "نغسل الكفين ثلاث مرات.", R.drawable.ic_wudu_hands),
+    Lesson("المضمضة والاستنشاق", "نتمضمض ونستنشق بلطف.", R.drawable.ic_wudu_mouth),
+    Lesson("غسل الوجه", "نغسل الوجه كاملًا.", R.drawable.ic_wudu_face),
+    Lesson("غسل اليدين", "نغسل اليد اليمنى ثم اليسرى إلى المرفقين.", R.drawable.ic_wudu_arms),
+    Lesson("مسح الرأس والأذنين", "نمسح الرأس والأذنين.", R.drawable.ic_wudu_head),
+    Lesson("غسل الرجلين", "نغسل الرجل اليمنى ثم اليسرى إلى الكعبين.", R.drawable.ic_wudu_feet)
 )
 
 private val prayer = listOf(
-    Lesson("تكبيرة الإحرام", "نبدأ الصلاة بقول: الله أكبر.", "١"),
-    Lesson("القيام والقراءة", "نقف ونقرأ ما تيسر من القرآن.", "٢"),
-    Lesson("الركوع", "نركع ونقول: سبحان ربي العظيم.", "٣"),
-    Lesson("السجود", "نسجد ونقول: سبحان ربي الأعلى.", "٤"),
-    Lesson("التشهد", "نجلس ونقرأ التشهد.", "٥"),
-    Lesson("التسليم", "نختم الصلاة بالتسليم يمينًا ويسارًا.", "٦")
+    Lesson("تكبيرة الإحرام", "نبدأ الصلاة بقول: الله أكبر.", R.drawable.ic_prayer_takbeer),
+    Lesson("القيام والقراءة", "نقف ونقرأ ما تيسر من القرآن.", R.drawable.ic_prayer_qiyam),
+    Lesson("الركوع", "نركع ونقول: سبحان ربي العظيم.", R.drawable.ic_prayer_ruku),
+    Lesson("السجود", "نسجد ونقول: سبحان ربي الأعلى.", R.drawable.ic_prayer_sujud),
+    Lesson("التشهد", "نجلس ونقرأ التشهد.", R.drawable.ic_prayer_tashahhud),
+    Lesson("التسليم", "نختم الصلاة بالتسليم يمينًا ويسارًا.", R.drawable.ic_prayer_tasleem)
 )
 
 @Composable
@@ -101,9 +115,11 @@ fun SalatiLittleApp(context: Context) {
     }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Cream) {
+        Surface(modifier = Modifier.fillMaxSize(), color = PurpleBottom) {
             Scaffold(
-                topBar = { if (screen != "home") InnerTopBar(screen) { screen = "home" } },
+                modifier = Modifier.background(Brush.verticalGradient(listOf(PurpleTop, PurpleBottom))),
+                containerColor = Color.Transparent,
+                topBar = { if (screen != "home") InnerTopBar { screen = "home"; tab = 0 } },
                 bottomBar = {
                     NavigationBar(containerColor = Color.White) {
                         NavigationBarItem(selected = tab == 0, onClick = { tab = 0; screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("الرئيسية") })
@@ -127,19 +143,52 @@ fun SalatiLittleApp(context: Context) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InnerTopBar(title: String, onBack: () -> Unit) {
-    TopAppBar(title = { Text(title, fontWeight = FontWeight.Bold) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "رجوع") } })
+fun InnerTopBar(onBack: () -> Unit) {
+    TopAppBar(
+        title = {},
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "رجوع", tint = Color.White) } },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
+fun ScreenTitle(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TitleYellow, textAlign = TextAlign.Center)
+        Text(subtitle, color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun TileGrid(content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        content = content
+    )
+}
+
+@Composable
+fun Tile(title: String, @DrawableRes icon: Int, done: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(Modifier.clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Image(painterResource(icon), null, Modifier.fillMaxSize().clip(CircleShape).border(3.dp, Color.White, CircleShape))
+            if (done) Icon(Icons.Default.Check, "تم", tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).size(28.dp).background(Color(0xFF2EBD6B), CircleShape).border(2.dp, Color.White, CircleShape).padding(4.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
 fun Home(progress: Int, open: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Text("السلام عليكم يا بطل!", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text("هيا نتعلم الصلاة خطوة بخطوة", color = Color.Gray, fontSize = 16.sp)
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Mint), shape = RoundedCornerShape(24.dp)) {
+    TileGrid {
+        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("صلاتي الصغيرة", "هيا نتعلم الصلاة خطوة بخطوة") }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = .15f)), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.ChildCare, null, tint = Color.White, modifier = Modifier.size(40.dp)); Spacer(Modifier.size(12.dp)); Text("رحلتك التعليمية", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     Text("أكملت $progress% من الدروس", color = Color.White)
@@ -147,10 +196,10 @@ fun Home(progress: Int, open: (String) -> Unit) {
                 }
             }
         }
-        item { SectionButton("تعلم الوضوء", "خطوات الوضوء بطريقة سهلة", Icons.Default.Favorite) { open("wudu") } }
-        item { SectionButton("تعلم الصلاة", "تعرف على الحركات والأذكار", Icons.Default.MenuBook) { open("prayer") } }
-        item { SectionButton("لعبة ترتيب الصلاة", "رتب الخطوات واختبر معلوماتك", Icons.Default.Extension) { open("game") } }
-        item {
+        item { Tile("تعلم الوضوء", R.drawable.ic_home_wudu) { open("wudu") } }
+        item { Tile("تعلم الصلاة", R.drawable.ic_home_prayer) { open("prayer") } }
+        item { Tile("لعبة الترتيب", R.drawable.ic_home_game) { open("game") } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.School, null, tint = Gold); Spacer(Modifier.size(12.dp)); Text("نصيحة اليوم: التعلم يحتاج إلى صبر وتكرار.", color = Ink) }
             }
@@ -159,55 +208,58 @@ fun Home(progress: Int, open: (String) -> Unit) {
 }
 
 @Composable
-fun SectionButton(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(2.dp)) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).background(Color(0xFFE7F4EF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Mint, modifier = Modifier.size(28.dp)) }
-            Spacer(Modifier.size(14.dp)); Column { Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink); Text(subtitle, color = Color.Gray) }
-        }
-    }
-}
-
-@Composable
 fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) -> Unit) {
     var completed by remember { mutableStateOf(setOf<Int>()) }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink); Spacer(Modifier.height(4.dp)); Text("اضغط على أي خطوة لقراءتها، ثم اختر أكملتها.", color = Color.Gray) }
-        itemsIndexed(lessons) { index, lesson ->
-            Card(colors = CardDefaults.cardColors(containerColor = if (index in completed) Color(0xFFE7F4EF) else Color.White), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text(lesson.icon, color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.size(12.dp)); Text(lesson.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink) }
-                    Spacer(Modifier.height(8.dp)); Text(lesson.description, color = Color.DarkGray); Spacer(Modifier.height(10.dp))
-                    Button(onClick = { completed = completed + index; save((completed.size * 100) / lessons.size) }, enabled = index !in completed) { Text(if (index in completed) "تم الإنجاز" else "أكملت الخطوة") }
-                }
-            }
-        }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    TileGrid {
+        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title, "اضغط على أي خطوة لقراءتها") }
+        itemsIndexed(lessons) { index, lesson -> Tile(lesson.title, lesson.icon, done = index in completed) { selected = index } }
+    }
+    selected?.let { index ->
+        val lesson = lessons[index]
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            icon = { Image(painterResource(lesson.icon), null, Modifier.size(140.dp).clip(CircleShape)) },
+            title = { Text(lesson.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
+            text = { Text(lesson.description, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                Button(onClick = { completed = completed + index; save((completed.size * 100) / lessons.size); selected = null }, enabled = index !in completed) { Text(if (index in completed) "تم الإنجاز" else "أكملت الخطوة") }
+            },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text("إغلاق") } }
+        )
     }
 }
 
 @Composable
 fun OrderingGame(progress: Int, save: (Int) -> Unit) {
     val correct = listOf("القيام", "الركوع", "السجود", "التشهد", "التسليم")
+    val icons = mapOf(
+        "القيام" to R.drawable.ic_prayer_qiyam,
+        "الركوع" to R.drawable.ic_prayer_ruku,
+        "السجود" to R.drawable.ic_prayer_sujud,
+        "التشهد" to R.drawable.ic_prayer_tashahhud,
+        "التسليم" to R.drawable.ic_prayer_tasleem
+    )
     var items by remember { mutableStateOf(correct.shuffled()) }
     var message by remember { mutableStateOf("اضغط على العناصر بالترتيب الصحيح") }
     var next by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("لعبة ترتيب الصلاة", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text(message, color = Color.Gray)
-        items.forEach { item ->
-            Card(modifier = Modifier.fillMaxWidth().clickable(enabled = next < correct.size) {
+    TileGrid {
+        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("لعبة ترتيب الصلاة", message) }
+        itemsIndexed(items) { _, item ->
+            val done = correct.indexOf(item) < next
+            Tile(item, icons.getValue(item), done = done, enabled = !done) {
                 if (item == correct[next]) { next++; message = if (next == correct.size) "أحسنت! رتبت الخطوات بشكل صحيح." else "رائع، اختر الخطوة التالية."; if (next == correct.size) save(100) }
                 else message = "حاول مرة أخرى: ما الخطوة التالية؟"
-            }, colors = CardDefaults.cardColors(containerColor = Color.White)) { Text(item, Modifier.padding(18.dp).fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            }
         }
-        if (next == correct.size) Button(onClick = { items = correct.shuffled(); next = 0; message = "اضغط على العناصر بالترتيب الصحيح" }) { Text("العب مرة أخرى") }
+        if (next == correct.size) item(span = { GridItemSpan(maxLineSpan) }) { Button(onClick = { items = correct.shuffled(); next = 0; message = "اضغط على العناصر بالترتيب الصحيح" }) { Text("العب مرة أخرى") } }
     }
 }
 
 @Composable
 fun ParentArea(progress: Int) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("منطقة الوالدين", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("منطقة الوالدين", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = TitleYellow)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("تقدم الطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp); LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()); Text("نسبة الإنجاز: $progress%") }
         }
