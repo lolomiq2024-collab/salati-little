@@ -317,7 +317,6 @@ fun ParentArea(progress: Int) {
     val lastHeard = prefs.getString("last_heard_text", "").orEmpty()
     val lastGroup = prefs.getString("last_heard_group", "").orEmpty()
     val lastResult = prefs.getString("last_heard_result", "").orEmpty()
-    var decision by remember { mutableStateOf(prefs.getString("last_heard_decision", "pending").orEmpty()) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenTitle("منطقة الوالدين", "متابعة تقدم الطفل")
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
@@ -329,22 +328,13 @@ fun ParentArea(progress: Int) {
                     Text("آخر تسميع للطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
                     Text(lastGroup, color = Ink)
                     Text("نتيجة التصحيح: $lastResult", color = if (lastResult == "صحيحة") Color(0xFF12805C) else Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                    val decision = prefs.getString("last_heard_decision", "pending").orEmpty()
                     Text(when (decision) {
                         "approved" -> "الحالة: اعتمدها الوالدان"
                         "repeat" -> "الحالة: طُلبت إعادة الخمس آيات"
                         else -> "الحالة: بانتظار قرار الوالدين"
                     }, color = Ink, fontWeight = FontWeight.Bold)
                     Text(lastHeard, color = Ink, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            prefs.edit().putString("last_heard_decision", "approved").apply()
-                            decision = "approved"
-                        }) { Text("اعتماد التسميع") }
-                        Button(onClick = {
-                            prefs.edit().putString("last_heard_decision", "repeat").apply()
-                            decision = "repeat"
-                        }) { Text("إعادة الخمس آيات") }
-                    }
                 }
             }
         }

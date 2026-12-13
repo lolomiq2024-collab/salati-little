@@ -288,7 +288,6 @@ fun MemorizeScreen(surah: Surah) {
             Button(onClick = { goTo((index - RECITATION_GROUP_SIZE).coerceAtLeast(0)) }, enabled = index > 0) { Text("الخمس السابقة") }
             Button(onClick = { goTo(index + RECITATION_GROUP_SIZE) }, enabled = index + RECITATION_GROUP_SIZE <= surah.verses.lastIndex) { Text("الخمس التالية") }
         }
-        Button(onClick = { passed(); message = "تم تسجيل الخمس آيات محفوظة" }) { Text("سمّعها صحيحة (للوالدين)") }
         if (heard.isNotEmpty()) Text("ما سمعه الهاتف: $heard", color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Text("التسميع الآلي يكشف الكلمات الخاطئة والناقصة فقط، ولا يصحح التجويد أو التشكيل. راجع مع معلم.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
     }
