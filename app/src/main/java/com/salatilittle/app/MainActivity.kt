@@ -1,6 +1,7 @@
 package com.salatilittle.app
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 private val Mint = Color(0xFF2D8B72)
 private val Cream = Color(0xFFF7F9F5)
@@ -78,6 +80,13 @@ private val Scrim = Color(0xD90F3B3A)
 private val TitleYellow = Color(0xFFFFD23F)
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        // اجعل العربية لغة التطبيق من لحظة إنشائه، بغض النظر عن لغة الهاتف.
+        val configuration = Configuration(newBase.resources.configuration)
+        configuration.setLocale(Locale("ar", "SA"))
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { SalatiLittleApp(applicationContext) }

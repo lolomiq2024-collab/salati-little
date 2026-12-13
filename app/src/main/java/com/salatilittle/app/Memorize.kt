@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
+private const val ARABIC_RECOGNITION_LOCALE = "ar-SA"
+
 /** غلاف بسيط حول التعرف على الكلام في أندرويد. */
 private class Listener(
     private val context: Context,
@@ -61,9 +63,13 @@ private class Listener(
         created.setRecognitionListener(this)
         created.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            // لا نعتمد على لغة الهاتف؛ العربية هي لغة التسميع دائمًا.
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_RECOGNITION_LOCALE)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_RECOGNITION_LOCALE)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // إجبار الوضع دون اتصال يفشل عندما لا يكون نموذج العربية مثبتًا.
+            // السماح بالخدمة الشبكية يجعل العربية تعمل مباشرة مع مزود التعرف المتاح.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
         })
         onListening(true)
@@ -157,8 +163,9 @@ fun MemorizeScreen(surah: Surah) {
                 message = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم أسمعك جيداً، حاول مرة أخرى"
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "التعرف على الصوت يحتاج إلى إنترنت"
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "خدمة التعرف لا تدعم العربية على هذا الجهاز"
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "اسمح للتطبيق باستخدام الميكروفون"
-                    else -> "تعذّر التعرف على الصوت ($error). تأكد من توفر اللغة العربية في إعدادات الهاتف."
+                    else -> "تعذّر التعرف على الصوت ($error). حاول مرة أخرى."
                 }
             }
         )
