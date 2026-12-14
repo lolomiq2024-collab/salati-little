@@ -125,6 +125,7 @@ fun SalatiLittleApp(context: Context) {
     var juz by remember { mutableIntStateOf(30) }
     var surah by remember { mutableStateOf<Surah?>(null) }
     var tajweedChapter by remember { mutableStateOf<String?>(null) }
+    var video by remember { mutableStateOf<Int?>(null) }
     var parentEmail by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(PARENT_EMAIL_PREF, "").orEmpty()) }
     var parentEmailDraft by remember { mutableStateOf(parentEmail) }
     var childName by remember { mutableStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(CHILD_NAME_PREF, "").orEmpty()) }
@@ -209,25 +210,22 @@ fun SalatiLittleApp(context: Context) {
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     when (screen) {
-                        "wudu" -> {
-                            var showVideo by remember { mutableStateOf(true) }
-                            LessonList("تعلم الوضوء", wudu, progress, saveProgress, onVideo = { showVideo = true })
-                            if (showVideo) LessonVideoDialog(R.raw.wudu_video) { showVideo = false }
-                        }
-                        "prayer" -> {
-                            var showVideo by remember { mutableStateOf(true) }
-                            LessonList("تعلم الصلاة", prayer, progress, saveProgress, onVideo = { showVideo = true })
-                            if (showVideo) LessonVideoDialog(R.raw.prayer_video) { showVideo = false }
-                        }
+                        "wudu" -> LessonList("تعلم الوضوء", wudu, progress, saveProgress, onVideo = { video = R.raw.wudu_video })
+                        "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress, onVideo = { video = R.raw.prayer_video })
                         "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
                         "parent" -> ParentArea(progress)
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
                         "surah" -> surah?.let { SurahScreen(quran, it) { screen = "hifz" } }
                         "hifz" -> surah?.let { MemorizeScreen(it) }
-                        else -> Home(progress) { destination -> tajweedChapter = null; screen = destination }
+                        else -> Home(progress) { destination ->
+                            tajweedChapter = null
+                            screen = destination
+                            video = when (destination) { "wudu" -> R.raw.wudu_video; "prayer" -> R.raw.prayer_video; else -> null }
+                        }
                     }
                 }
             }
+            video?.let { LessonVideo(it) { video = null } }
         }
     }
 }
