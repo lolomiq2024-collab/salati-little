@@ -154,8 +154,26 @@ private fun saveDecision(context: Context, surah: Surah, start: Int, end: Int, d
     else removeVerses(context, surah, start, end)
 }
 
+/** يجلب قرارات الوالدين للمجموعات المعلقة حتى تظهر في نسب التقدم دون فتح شاشة التسميع. */
+internal fun syncParentDecisions(context: Context, quran: Quran, onUpdated: () -> Unit) {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val sent = prefs.all.keys.filter { it.startsWith("recitation_token_") }.map { it.removePrefix("recitation_token_") }
+    val groups = (sent + listOfNotNull(prefs.getString("last_recitation_group", null))).toSet()
+    groups.filter { prefs.getString(decisionKey(it), null) != "approved" }.forEach { group ->
+        val surah = quran.surahs.firstOrNull { it.number.toString() == group.substringBefore(':') } ?: return@forEach
+        val (start, end) = group.substringAfter(':').split('-').map { it.toInt() }
+        refreshParentDecision(context, group) { decision ->
+            if (decision == "approved" || decision == "repeat") {
+                saveDecision(context, surah, start, end, decision)
+                onUpdated()
+            }
+        }
+    }
+}
+
 private fun saveHeardForParents(context: Context, surah: Surah, start: Int, end: Int, heard: String, result: Recitation) {
     context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit()
+        .putInt("last_surah", surah.number)
         .putString(LAST_HEARD_TEXT, heard)
         .putString(LAST_HEARD_GROUP, "سورة ${surah.name}، الآيات ${start + 1}-${end + 1}")
         .putString(LAST_HEARD_RESULT, when {

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -43,7 +45,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -55,7 +56,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import java.util.Locale
 
 private val Mint = Color(0xFF2D8B72)
@@ -120,8 +125,8 @@ private val prayer = listOf(
 fun SalatiLittleApp(context: Context) {
     var tab by remember { mutableIntStateOf(0) }
     var screen by remember { mutableStateOf("home") }
-    var progress by remember { mutableIntStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getInt("progress", 0)) }
     val quran = remember { loadQuran(context) }
+    var syncVersion by remember { mutableIntStateOf(0) }
     var juz by remember { mutableIntStateOf(30) }
     var surah by remember { mutableStateOf<Surah?>(null) }
     var tajweedChapter by remember { mutableStateOf<String?>(null) }
@@ -136,10 +141,11 @@ fun SalatiLittleApp(context: Context) {
     var invalidChildData by remember { mutableStateOf(false) }
     val goBack: () -> Unit = { if (screen == "tajweed" && tajweedChapter != null) tajweedChapter = null else if (screen == "hifz") screen = "surah" else if (screen == "surah") screen = "quran" else { screen = "home"; tab = 0 } }
     BackHandler(enabled = screen != "home") { goBack() }
-    val saveProgress: (Int) -> Unit = { value ->
-        progress = value.coerceIn(0, 100)
-        context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit().putInt("progress", progress).apply()
-    }
+    // تُحسب من جديد عند تغيير الشاشة أو وصول قرار من الوالدين.
+    val progress = remember(screen, syncVersion) { recitationProgress(context, quran) }
+    val sync = { if (screen == "home" || screen == "parent") syncParentDecisions(context, quran) { syncVersion++ } }
+    LaunchedEffect(screen) { sync() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sync() }
 
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = Mint, background = Cream)) {
         if (parentEmail.isBlank() || childName.isBlank() || childAge.isBlank()) {
@@ -210,10 +216,10 @@ fun SalatiLittleApp(context: Context) {
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     when (screen) {
-                        "wudu" -> LessonList("تعلم الوضوء", wudu, progress, saveProgress, onVideo = { video = R.raw.wudu_video })
-                        "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress, onVideo = { video = R.raw.prayer_video })
+                        "wudu" -> LessonList("تعلم الوضوء", wudu, onVideo = { video = R.raw.wudu_video })
+                        "prayer" -> LessonList("تعلم الصلاة", prayer, onVideo = { video = R.raw.prayer_video })
                         "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
-                        "parent" -> ParentArea(progress)
+                        "parent" -> key(syncVersion) { ParentArea(progress) }
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
                         "surah" -> surah?.let { SurahScreen(quran, it) { screen = "hifz" } }
                         "hifz" -> surah?.let { MemorizeScreen(it) }
@@ -275,15 +281,14 @@ fun Tile(title: String, @DrawableRes icon: Int, done: Boolean = false, enabled: 
 }
 
 @Composable
-fun Home(progress: Int, open: (String) -> Unit) {
+fun Home(progress: RecitationProgress, open: (String) -> Unit) {
     TileGrid {
         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("القرآن الكريم للأطفال", "هيا نتعلم القرآن خطوة بخطوة") }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Scrim), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.ChildCare, null, tint = Color.White, modifier = Modifier.size(40.dp)); Spacer(Modifier.size(12.dp)); Text("رحلتك التعليمية", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
-                    Text("أكملت $progress% من الدروس", color = Color.White)
-                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth(), color = Gold, trackColor = Color.White.copy(alpha = .35f))
+                    ProgressBars(progress, Color.White, Gold, Color.White.copy(alpha = .35f))
                 }
             }
         }
@@ -300,7 +305,7 @@ fun Home(progress: Int, open: (String) -> Unit) {
 }
 
 @Composable
-fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) -> Unit, onVideo: (() -> Unit)? = null) {
+fun LessonList(title: String, lessons: List<Lesson>, onVideo: (() -> Unit)? = null) {
     var completed by remember { mutableStateOf(setOf<Int>()) }
     var selected by remember { mutableStateOf<Int?>(null) }
     TileGrid {
@@ -318,7 +323,7 @@ fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) 
             title = { Text(lesson.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
             text = { Text(lesson.description, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
-                Button(onClick = { completed = completed + index; save((completed.size * 100) / lessons.size); selected = null }, enabled = index !in completed) { Text(if (index in completed) "تم الإنجاز" else "أكملت الخطوة") }
+                Button(onClick = { completed = completed + index; selected = null }, enabled = index !in completed) { Text(if (index in completed) "تم الإنجاز" else "أكملت الخطوة") }
             },
             dismissButton = { TextButton(onClick = { selected = null }) { Text("إغلاق") } }
         )
@@ -326,16 +331,16 @@ fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) 
 }
 
 @Composable
-fun ParentArea(progress: Int) {
+fun ParentArea(progress: RecitationProgress) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
     val lastHeard = prefs.getString("last_heard_text", "").orEmpty()
     val lastGroup = prefs.getString("last_heard_group", "").orEmpty()
     val lastResult = prefs.getString("last_heard_result", "").orEmpty()
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenTitle("منطقة الوالدين", "متابعة تقدم الطفل")
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("تقدم الطفل", fontWeight = FontWeight.Bold, fontSize = 20.sp); LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()); Text("نسبة الإنجاز: $progress%") }
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("متابعة التسميع", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink); ProgressBars(progress, Ink, Mint, Cream) }
         }
         if (lastHeard.isNotEmpty()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF0)), shape = RoundedCornerShape(18.dp)) {
