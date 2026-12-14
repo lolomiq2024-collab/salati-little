@@ -123,6 +123,37 @@ private fun saveVerse(context: Context, surah: Surah, index: Int) {
     editor.apply()
 }
 
+/** يلغي اعتبار المجموعة محفوظة، فيبقى الطفل عليها. */
+private fun removeVerses(context: Context, surah: Surah, start: Int, end: Int) {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val verses = doneVerses(context) - (start..end).map { "${surah.number}:$it" }.toSet()
+    prefs.edit()
+        .putStringSet("verses", verses)
+        .putStringSet("memorized", prefs.getStringSet("memorized", emptySet())!!.toSet() - surah.number.toString())
+        .apply()
+}
+
+/** النسخة السابقة كانت تحتسب المجموعة قبل اعتماد الوالدين؛ نعيد آخر مجموعة مرسلة لم تُعتمد. */
+private fun removeUnapproved(context: Context, surah: Surah) {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val group = prefs.getString("last_recitation_group", null) ?: return
+    if (!group.startsWith("${surah.number}:") || prefs.getString(decisionKey(group), null) == "approved") return
+    val (start, end) = group.substringAfter(':').split('-').map { it.toInt() }
+    if ((start..end).any { "${surah.number}:$it" in doneVerses(context) }) removeVerses(context, surah, start, end)
+}
+
+/** يسجل قرار الوالدين للمجموعة التي أُرسلت. */
+private fun saveDecision(context: Context, surah: Surah, start: Int, end: Int, decision: String) {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    val editor = prefs.edit().putString(decisionKey("${surah.number}:$start-$end"), decision)
+    if (prefs.getString(LAST_HEARD_GROUP, null) == "سورة ${surah.name}، الآيات ${start + 1}-${end + 1}") {
+        editor.putString(LAST_HEARD_DECISION, decision)
+    }
+    editor.apply()
+    if (decision == "approved") (start..end).forEach { saveVerse(context, surah, it) }
+    else removeVerses(context, surah, start, end)
+}
+
 private fun saveHeardForParents(context: Context, surah: Surah, start: Int, end: Int, heard: String, result: Recitation) {
     context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit()
         .putString(LAST_HEARD_TEXT, heard)
@@ -151,7 +182,10 @@ private fun parentInstruction(context: Context, surah: Surah, start: Int, end: I
 @Composable
 fun MemorizeScreen(surah: Surah) {
     val context = LocalContext.current
-    val firstPending = remember(surah.number) { surah.verses.indices.firstOrNull { "${surah.number}:$it" !in doneVerses(context) } ?: 0 }
+    val firstPending = remember(surah.number) {
+        removeUnapproved(context, surah)
+        surah.verses.indices.firstOrNull { "${surah.number}:$it" !in doneVerses(context) } ?: 0
+    }
     var index by remember(surah.number) { mutableIntStateOf((firstPending / RECITATION_GROUP_SIZE) * RECITATION_GROUP_SIZE) }
     val groupStart = index
     val groupEnd = minOf(groupStart + RECITATION_GROUP_SIZE - 1, surah.verses.lastIndex)
@@ -169,9 +203,24 @@ fun MemorizeScreen(surah: Surah) {
 
     val player = remember { VersePlayer(onVerse = { playing = it }, onError = { message = "تعذّر تشغيل الصوت. تأكد من اتصال الإنترنت." }) }
 
-    fun passed() {
-        (groupStart..groupEnd).forEach { saveVerse(context, surah, it) }
-        done = doneVerses(context)
+    // المجموعة لا تُحتسب إلا باعتماد الوالدين، وليس بالتصحيح الآلي.
+    val approved = (groupStart..groupEnd).all { "${surah.number}:$it" in done }
+    val group = "${surah.number}:$groupStart-$groupEnd"
+
+    fun checkDecision() {
+        refreshParentDecision(context, group) { decision ->
+            if (decision != "approved" && decision != "repeat") return@refreshParentDecision
+            val known = context.getSharedPreferences("salati", Context.MODE_PRIVATE).getString(decisionKey(group), null)
+            saveDecision(context, surah, groupStart, groupEnd, decision)
+            done = doneVerses(context)
+            if (index != groupStart) return@refreshParentDecision
+            if (decision == "approved") message = "اعتمد الوالدان التسميع، أحسنت. انتقل إلى الخمس التالية"
+            else {
+                message = "طلب الوالدان إعادة هذه الخمس آيات، حاول مرة أخرى"
+                // نمسح المحاولة السابقة مرة واحدة فقط، لا عند كل استعلام.
+                if (known != "repeat") { sent = false; result = null; heard = ""; previous = "" }
+            }
+        }
     }
 
     val listener = remember(groupStart, surah.number) {
@@ -199,7 +248,7 @@ fun MemorizeScreen(surah: Surah) {
                     saveHeardForParents(context, surah, groupStart, groupEnd, text, check)
                     val mistake = check.words.any { it == WordStatus.WRONG || it == WordStatus.MISSED }
                     message = when {
-                        check.passed -> { passed(); "أحسنت! تلاوة صحيحة" }
+                        check.passed -> if (approved) "أحسنت! تلاوة صحيحة" else "أحسنت! أرسل التسميع للوالدين لاعتماده"
                         mistake -> "راجع الكلمات الحمراء، واستمع للصحيح ثم أعد"
                         check.extra > 0 -> "سمعت كلمات زائدة، أعد الآية"
                         else -> "أحسنت، أكمل بقية الآية"
@@ -219,15 +268,11 @@ fun MemorizeScreen(surah: Surah) {
         )
     }
     DisposableEffect(groupStart) {
-        refreshParentDecision(context) { decision ->
-            when (decision) {
-                "approved" -> { passed(); message = "اعتمد الوالدان التسميع، أحسنت" }
-                "repeat" -> message = "طلب الوالدان إعادة هذه الخمس آيات، حاول مرة أخرى"
-            }
-        }
+        checkDecision()
         onDispose { listener.stop(); player.release() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { listener.stop(); player.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checkDecision() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listener.start() else message = "اسمح للتطبيق باستخدام الميكروفون"
@@ -268,7 +313,7 @@ fun MemorizeScreen(surah: Surah) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScreenTitle("تحفيظ سورة ${surah.name}", "الآيات ${groupStart + 1} إلى ${groupEnd + 1} معًا" + if ((groupStart..groupEnd).all { "${surah.number}:$it" in done }) " ✓" else "")
+        ScreenTitle("تحفيظ سورة ${surah.name}", "الآيات ${groupStart + 1} إلى ${groupEnd + 1} معًا" + if (approved) " ✓" else "")
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBF0)), shape = RoundedCornerShape(18.dp)) {
             Text(text, Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF0F3B3A), style = TextStyle(fontFamily = QuranFont, fontSize = 28.sp, lineHeight = 54.sp, textDirection = TextDirection.Rtl, textAlign = TextAlign.Center))
         }
@@ -281,7 +326,7 @@ fun MemorizeScreen(surah: Surah) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { if (listening) listener.stop() else recite(false) }) { Text(if (listening) "إلغاء" else "🎤 سمّع") }
             if (!listening && result?.words?.any { it == WordStatus.PENDING } == true) Button(onClick = { recite(true) }) { Text("أكمل الخمس آيات") }
-            if (!listening && result != null) {
+            if (!listening && result != null && !approved) {
                 Button(
                     onClick = {
                         if (!sending && !sent) {
@@ -299,8 +344,10 @@ fun MemorizeScreen(surah: Surah) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { goTo((index - RECITATION_GROUP_SIZE).coerceAtLeast(0)) }, enabled = index > 0) { Text("الخمس السابقة") }
-            Button(onClick = { goTo(index + RECITATION_GROUP_SIZE) }, enabled = index + RECITATION_GROUP_SIZE <= surah.verses.lastIndex) { Text("الخمس التالية") }
+            Button(onClick = { goTo(index + RECITATION_GROUP_SIZE) }, enabled = approved && index + RECITATION_GROUP_SIZE <= surah.verses.lastIndex) { Text("الخمس التالية") }
         }
+        if (!approved && (sent || recitationToken(context, group).isNotEmpty())) Button(onClick = { checkDecision() }) { Text("تحقق من قرار الوالدين") }
+        if (!approved) Text("تنتقل إلى الخمس التالية بعد اعتماد الوالدين.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         if (heard.isNotEmpty()) Text("ما سمعه الهاتف: $heard", color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Text("لا يُرسل التسميع تلقائيًا. راجع النتيجة واضغط «إرسال للوالدين» عند رغبتك.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())
         Text("التسميع الآلي يكشف الكلمات الخاطئة والناقصة فقط، ولا يصحح التجويد أو التشكيل. راجع مع معلم.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.messageBox())

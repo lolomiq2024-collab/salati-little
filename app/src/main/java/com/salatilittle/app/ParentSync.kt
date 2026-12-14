@@ -60,6 +60,9 @@ internal fun sendRecitationToParent(
                 context.getSharedPreferences("salati", Context.MODE_PRIVATE).edit()
                     .putString("last_recitation_token", json.optString("token"))
                     .putString("last_recitation_group", "${surah.number}:$start-$end")
+                    // رمز مستقل لكل مجموعة حتى لا يضيع القرار إذا أرسل الطفل من سورة أخرى.
+                    .putString(tokenKey("${surah.number}:$start-$end"), json.optString("token"))
+                    .remove(decisionKey("${surah.number}:$start-$end"))
                     .apply()
             }
             connection.disconnect()
@@ -70,13 +73,25 @@ internal fun sendRecitationToParent(
     }.start()
 }
 
+private fun tokenKey(group: String) = "recitation_token_$group"
+
+internal fun decisionKey(group: String) = "recitation_decision_$group"
+
+/** رمز آخر إرسال لهذه المجموعة، أو فارغ إن لم تُرسل. */
+internal fun recitationToken(context: Context, group: String): String {
+    val prefs = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
+    prefs.getString(tokenKey(group), null)?.let { return it }
+    // الإرسال من النسخة السابقة كان يحفظ رمزًا واحدًا فقط.
+    return if (prefs.getString("last_recitation_group", null) == group) prefs.getString("last_recitation_token", "").orEmpty() else ""
+}
+
 /** يستعلم عن قرار الوالد المحفوظ في Apps Script دون منح الطفل صلاحية الاعتماد. */
 internal fun refreshParentDecision(
     context: Context,
+    group: String,
     onDecision: (String?) -> Unit
 ) {
-    val token = context.getSharedPreferences("salati", Context.MODE_PRIVATE)
-        .getString("last_recitation_token", "").orEmpty()
+    val token = recitationToken(context, group)
     if (token.isBlank()) return
 
     Thread {
