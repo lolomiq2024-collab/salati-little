@@ -219,7 +219,6 @@ fun SalatiLittleApp(context: Context) {
                             LessonList("تعلم الصلاة", prayer, progress, saveProgress, onVideo = { showVideo = true })
                             if (showVideo) LessonVideoDialog(R.raw.prayer_video) { showVideo = false }
                         }
-                        "game" -> OrderingGame(progress, saveProgress)
                         "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
                         "parent" -> ParentArea(progress)
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
@@ -292,7 +291,6 @@ fun Home(progress: Int, open: (String) -> Unit) {
         }
         item { Tile("تعلم الوضوء", R.drawable.ic_home_wudu) { open("wudu") } }
         item { Tile("تعلم الصلاة", R.drawable.ic_home_prayer) { open("prayer") } }
-        item { Tile("لعبة الترتيب", R.drawable.ic_home_game) { open("game") } }
         item { Tile("جزء عمّ وتبارك", R.drawable.ic_home_quran) { open("quran") } }
         item { Tile("أحكام التجويد", R.drawable.ic_home_tajweed) { open("tajweed") } }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -326,32 +324,6 @@ fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) 
             },
             dismissButton = { TextButton(onClick = { selected = null }) { Text("إغلاق") } }
         )
-    }
-}
-
-@Composable
-fun OrderingGame(progress: Int, save: (Int) -> Unit) {
-    val correct = listOf("القيام", "الركوع", "السجود", "التشهد", "التسليم")
-    val icons = mapOf(
-        "القيام" to R.drawable.ic_prayer_qiyam,
-        "الركوع" to R.drawable.ic_prayer_ruku,
-        "السجود" to R.drawable.ic_prayer_sujud,
-        "التشهد" to R.drawable.ic_prayer_tashahhud,
-        "التسليم" to R.drawable.ic_prayer_tasleem
-    )
-    var items by remember { mutableStateOf(correct.shuffled()) }
-    var message by remember { mutableStateOf("اضغط على العناصر بالترتيب الصحيح") }
-    var next by remember { mutableIntStateOf(0) }
-    TileGrid {
-        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle("لعبة ترتيب الصلاة", message) }
-        itemsIndexed(items) { _, item ->
-            val done = correct.indexOf(item) < next
-            Tile(item, icons.getValue(item), done = done, enabled = !done) {
-                if (item == correct[next]) { next++; message = if (next == correct.size) "أحسنت! رتبت الخطوات بشكل صحيح." else "رائع، اختر الخطوة التالية."; if (next == correct.size) save(100) }
-                else message = "حاول مرة أخرى: ما الخطوة التالية؟"
-            }
-        }
-        if (next == correct.size) item(span = { GridItemSpan(maxLineSpan) }) { Button(onClick = { items = correct.shuffled(); next = 0; message = "اضغط على العناصر بالترتيب الصحيح" }) { Text("العب مرة أخرى") } }
     }
 }
 
