@@ -2,6 +2,7 @@ package com.salatilittle.app
 
 import android.net.Uri
 import android.widget.VideoView
+import androidx.annotation.RawRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,9 +31,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
-/** فيديو تعليم الوضوء: يبدأ تلقائيًا ويحافظ على أبعاده (854×480) في الوضعين الطولي والعرضي. */
+/** فيديو الدرس: يبدأ تلقائيًا ويحافظ على أبعاده (16:9) في الوضعين الطولي والعرضي. */
 @Composable
-fun WuduVideoDialog(onClose: () -> Unit) {
+fun LessonVideoDialog(@RawRes videoId: Int, onClose: () -> Unit) {
     var video by remember { mutableStateOf<VideoView?>(null) }
     var playing by remember { mutableStateOf(true) }
     var position by remember { mutableIntStateOf(0) }
@@ -52,10 +53,11 @@ fun WuduVideoDialog(onClose: () -> Unit) {
             // المساحة المتبقية فوق الأزرار، فلا يغطيها الفيديو على الشاشات العرضية.
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(
-                    modifier = Modifier.aspectRatio(854f / 480f),
+                    modifier = Modifier.aspectRatio(16f / 9f),
                     factory = { context ->
                         VideoView(context).apply {
-                            setVideoURI(Uri.parse("android.resource://${context.packageName}/${R.raw.wudu_video}"))
+                            keepScreenOn = true
+                            setVideoURI(Uri.parse("android.resource://${context.packageName}/$videoId"))
                             // يُستدعى من جديد بعد العودة إلى التطبيق، فنكمل من الموضع نفسه.
                             setOnPreparedListener {
                                 seekTo(position)

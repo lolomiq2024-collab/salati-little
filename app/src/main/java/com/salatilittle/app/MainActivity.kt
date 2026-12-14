@@ -212,9 +212,13 @@ fun SalatiLittleApp(context: Context) {
                         "wudu" -> {
                             var showVideo by remember { mutableStateOf(true) }
                             LessonList("تعلم الوضوء", wudu, progress, saveProgress, onVideo = { showVideo = true })
-                            if (showVideo) WuduVideoDialog { showVideo = false }
+                            if (showVideo) LessonVideoDialog(R.raw.wudu_video) { showVideo = false }
                         }
-                        "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress)
+                        "prayer" -> {
+                            var showVideo by remember { mutableStateOf(true) }
+                            LessonList("تعلم الصلاة", prayer, progress, saveProgress, onVideo = { showVideo = true })
+                            if (showVideo) LessonVideoDialog(R.raw.prayer_video) { showVideo = false }
+                        }
                         "game" -> OrderingGame(progress, saveProgress)
                         "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
                         "parent" -> ParentArea(progress)
