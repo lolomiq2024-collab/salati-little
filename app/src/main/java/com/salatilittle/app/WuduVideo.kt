@@ -1,0 +1,81 @@
+package com.salatilittle.app
+
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+
+/** فيديو تعليم الوضوء: يبدأ تلقائيًا ويحافظ على أبعاده (854×480) في الوضعين الطولي والعرضي. */
+@Composable
+fun WuduVideoDialog(onClose: () -> Unit) {
+    var video by remember { mutableStateOf<VideoView?>(null) }
+    var playing by remember { mutableStateOf(true) }
+    var position by remember { mutableIntStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+
+    fun pause() {
+        video?.let { if (it.isPlaying) position = it.currentPosition; it.pause() }
+        playing = false
+    }
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { pause() }
+        Column(
+            Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // المساحة المتبقية فوق الأزرار، فلا يغطيها الفيديو على الشاشات العرضية.
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                AndroidView(
+                    modifier = Modifier.aspectRatio(854f / 480f),
+                    factory = { context ->
+                        VideoView(context).apply {
+                            setVideoURI(Uri.parse("android.resource://${context.packageName}/${R.raw.wudu_video}"))
+                            // يُستدعى من جديد بعد العودة إلى التطبيق، فنكمل من الموضع نفسه.
+                            setOnPreparedListener {
+                                seekTo(position)
+                                if (playing) start()
+                            }
+                            setOnCompletionListener { playing = false; position = 0 }
+                            setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
+                            video = this
+                        }
+                    },
+                    onRelease = { it.stopPlayback(); video = null }
+                )
+                if (failed) Text("تعذّر تشغيل الفيديو على هذا الجهاز.", color = Color.White)
+            }
+            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = {
+                    if (playing) pause() else { video?.let { it.seekTo(position); it.start() }; playing = true }
+                }, enabled = !failed) { Text(if (playing) "إيقاف مؤقت" else "تشغيل") }
+                Button(onClick = onClose) { Text("إغلاق ومتابعة الخطوات") }
+            }
+        }
+    }
+}

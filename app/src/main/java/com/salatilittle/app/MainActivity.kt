@@ -209,7 +209,11 @@ fun SalatiLittleApp(context: Context) {
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     when (screen) {
-                        "wudu" -> LessonList("تعلم الوضوء", wudu, progress, saveProgress)
+                        "wudu" -> {
+                            var showVideo by remember { mutableStateOf(true) }
+                            LessonList("تعلم الوضوء", wudu, progress, saveProgress, onVideo = { showVideo = true })
+                            if (showVideo) WuduVideoDialog { showVideo = false }
+                        }
                         "prayer" -> LessonList("تعلم الصلاة", prayer, progress, saveProgress)
                         "game" -> OrderingGame(progress, saveProgress)
                         "tajweed" -> TajweedScreen(quran, tajweedChapter) { tajweedChapter = it }
@@ -296,11 +300,14 @@ fun Home(progress: Int, open: (String) -> Unit) {
 }
 
 @Composable
-fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) -> Unit) {
+fun LessonList(title: String, lessons: List<Lesson>, progress: Int, save: (Int) -> Unit, onVideo: (() -> Unit)? = null) {
     var completed by remember { mutableStateOf(setOf<Int>()) }
     var selected by remember { mutableStateOf<Int?>(null) }
     TileGrid {
         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title, "اضغط على أي خطوة لقراءتها") }
+        if (onVideo != null) item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Button(onClick = onVideo) { Text("▶ شاهد الفيديو") } }
+        }
         itemsIndexed(lessons) { index, lesson -> Tile(lesson.title, lesson.icon, done = index in completed) { selected = index } }
     }
     selected?.let { index ->
