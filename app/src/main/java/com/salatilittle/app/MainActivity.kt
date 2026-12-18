@@ -3,6 +3,10 @@ package com.salatilittle.app
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -120,6 +124,13 @@ private val prayer = listOf(
 fun SalatiLittleApp(context: Context) {
     var tab by remember { mutableIntStateOf(0) }
     var screen by remember { mutableStateOf("home") }
+    var booksRefresh by remember { mutableIntStateOf(0) }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        BookRepository.importUri(context, uri, "") { result ->
+            Handler(Looper.getMainLooper()).post { booksRefresh++ }
+        }
+    }
     var progress by remember { mutableIntStateOf(context.getSharedPreferences("salati", Context.MODE_PRIVATE).getInt("progress", 0)) }
     val quran = remember { loadQuran(context) }
     var juz by remember { mutableIntStateOf(30) }
@@ -215,6 +226,7 @@ fun SalatiLittleApp(context: Context) {
                         "quran" -> SurahList(quran, juz, onJuz = { juz = it }) { surah = it; screen = "surah" }
                         "surah" -> surah?.let { SurahScreen(quran, it) { screen = "hifz" } }
                         "hifz" -> surah?.let { MemorizeScreen(it) }
+                        "books" -> BooksScreen(context, onPickFile = { pdfPicker.launch(arrayOf("application/pdf")) }, refreshSignal = booksRefresh)
                         else -> Home(progress) { destination -> screen = destination }
                     }
                 }
@@ -284,6 +296,7 @@ fun Home(progress: Int, open: (String) -> Unit) {
         item { Tile("تعلم الصلاة", R.drawable.ic_home_prayer) { open("prayer") } }
         item { Tile("لعبة الترتيب", R.drawable.ic_home_game) { open("game") } }
         item { Tile("جزء عمّ وتبارك", R.drawable.ic_home_quran) { open("quran") } }
+        item { Tile("كتب PDF", R.drawable.ic_home_quran) { open("books") } }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.School, null, tint = Gold); Spacer(Modifier.size(12.dp)); Text("نصيحة اليوم: التعلم يحتاج إلى صبر وتكرار.", color = Ink) }
